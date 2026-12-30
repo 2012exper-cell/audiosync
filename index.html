@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101522">
-  <title>AudioSync — Your cloud audio library</title>
+  <title>AudioSync — Your cloud & offline audio library</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.2.3/dist/tus.min.js"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -28,8 +29,8 @@
       font-family: Inter, system-ui, sans-serif;
       min-height: 100vh;
     }
-    .wrap { max-width: 900px; margin: auto; padding: 28px 18px 60px; }
-    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
+    .wrap { max-width: 960px; margin: auto; padding: 28px 18px 60px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
     .brand { display: flex; align-items: center; gap: 12px; }
     .logo {
       width: 42px; height: 42px; border-radius: 14px;
@@ -43,57 +44,82 @@
       padding: 7px 10px; border-radius: 99px;
     }
     .hero {
-      padding: 26px; border: 1px solid var(--line); border-radius: 22px;
+      padding: 24px; border: 1px solid var(--line); border-radius: 22px;
       background: linear-gradient(135deg, #18233c, #121a2b); margin-bottom: 18px;
     }
-    .hero h2 { font-size: clamp(24px, 5vw, 36px); margin: 0 0 8px; }
-    .hero p { color: var(--muted); margin: 0; line-height: 1.6; }
-    .grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 16px; }
+    .hero h2 { font-size: clamp(22px, 4.5vw, 32px); margin: 0 0 8px; }
+    .hero p { color: var(--muted); margin: 0; line-height: 1.6; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 16px; margin-bottom: 16px; }
     .card {
       background: var(--panel); border: 1px solid var(--line);
       border-radius: 18px; padding: 20px;
     }
-    h3 { margin: 0 0 16px; font-size: 16px; }
+    h3 { margin: 0 0 14px; font-size: 16px; }
     .field {
       width: 100%; background: #0d1424; border: 1px solid var(--line);
-      border-radius: 11px; padding: 12px; color: var(--text);
-      margin: 6px 0 12px; font: inherit;
+      border-radius: 11px; padding: 11px 12px; color: var(--text);
+      margin: 6px 0 12px; font: inherit; font-size: 13px;
     }
     button {
-      border: 0; border-radius: 11px; padding: 11px 15px;
+      border: 0; border-radius: 11px; padding: 10px 14px;
       font: 600 13px Inter, sans-serif; cursor: pointer;
-      background: var(--accent); color: white;
+      background: var(--accent); color: white; transition: opacity .15s;
     }
     button.secondary { background: #26334b; color: #e5eaff; }
+    button.teal { background: #1e4d4a; color: #8ff7e6; }
     button.danger { background: #512637; color: #ffdce5; }
-    button:disabled { opacity: .5; cursor: not-allowed; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .hint, .status { font-size: 12px; color: var(--muted); line-height: 1.5; }
-    .status { margin-top: 12px; min-height: 18px; }
+    .status { margin-top: 10px; min-height: 18px; }
+    .status.error { color: #ff8e9e; }
+    .status.success { color: #37d6bd; }
+    .progress-wrap {
+      width: 100%; height: 8px; background: #0d1424; border-radius: 99px;
+      overflow: hidden; margin-top: 10px; border: 1px solid var(--line); display: none;
+    }
+    .progress-bar {
+      height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width .15s ease;
+    }
+    .preview-box {
+      display: none; gap: 12px; align-items: center; background: #0d1424;
+      border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px;
+    }
+    .preview-box img {
+      width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: #202c49; flex: none;
+    }
     .file {
-      display: flex; align-items: center; gap: 10px; padding: 12px 0;
+      display: flex; align-items: center; gap: 12px; padding: 12px 0;
       border-bottom: 1px solid var(--line);
     }
     .file:last-child { border: 0; }
     .fileicon {
-      width: 36px; height: 36px; border-radius: 10px; background: #202c49;
-      display: grid; place-items: center; flex: none;
+      width: 44px; height: 44px; border-radius: 10px; background: #202c49;
+      display: grid; place-items: center; flex: none; overflow: hidden; font-size: 18px;
     }
+    .fileicon img { width: 100%; height: 100%; object-fit: cover; }
     .filename { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-    .filesub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .filesub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .badge {
+      display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 99px;
+      background: #202c49; color: #c8d0ff; margin-right: 5px; font-weight: 600;
+    }
+    .badge.offline { background: #18423f; color: #37d6bd; }
+    .badge.link { background: #2f264f; color: #d3b8ff; }
     .fileinfo { min-width: 0; flex: 1; }
     .filebuttons { display: flex; gap: 6px; flex-wrap: wrap; }
-    .filebuttons button { padding: 8px 10px; font-size: 11px; }
+    .filebuttons button { padding: 7px 10px; font-size: 11px; }
     audio { width: 100%; margin-top: 14px; }
     .empty { color: var(--muted); font-size: 13px; padding: 18px 0; }
     .full { grid-column: 1 / -1; }
     .footer { color: #75839b; text-align: center; font-size: 11px; margin-top: 20px; }
-    @media(max-width: 680px) {
+    @media(max-width: 720px) {
       .grid { grid-template-columns: 1fr; }
       .wrap { padding: 20px 14px 40px; }
-      .hero { padding: 21px; }
+      .hero { padding: 20px; }
       .top { align-items: flex-start; }
-      .pill { max-width: 120px; text-align: center; }
+      .pill { max-width: 130px; text-align: center; }
     }
   </style>
 </head>
@@ -104,258 +130,719 @@
         <div class="logo">♫</div>
         <div>
           <h1>AudioSync</h1>
-          <div class="sub">Your audio, available across devices</div>
+          <div class="sub">Large cloud uploads, track links & offline playback</div>
         </div>
       </div>
-      <div class="pill">PRIVATE CLOUD LIBRARY</div>
+      <div class="pill" id="netBadge">ONLINE · CLOUD + OFFLINE</div>
     </header>
 
     <section class="hero">
-      <h2>Your sound. Your space.</h2>
-      <p>Sign in to manage your personal audio collection. Upload a track, play it online, or access it from another device.</p>
+      <h2>Your sound. Anywhere, even offline.</h2>
+      <p>Upload large audio files with resumable chunked transfers, save Spotify or JioSaavn song details to your library, and cache tracks for offline listening.</p>
     </section>
 
     <section class="grid">
+      <!-- Account Card -->
       <div class="card">
         <h3>Account</h3>
         <label class="hint" for="email">Email address</label>
         <input class="field" id="email" type="email" autocomplete="email" placeholder="you@example.com">
         <label class="hint" for="password">Password</label>
-        <input class="field" id="password" type="password" autocomplete="current-password" placeholder="Your password">
+        <input class="field" id="password" type="password" autocomplete="current-password" placeholder="At least 6 characters">
         <div class="actions">
           <button id="signIn">Sign in</button>
           <button class="secondary" id="signUp">Create account</button>
-        </div>
-        <div class="actions" style="margin-top:10px">
           <button class="secondary" id="signOut" disabled>Sign out</button>
         </div>
         <p class="status" id="authStatus">Checking session…</p>
       </div>
 
+      <!-- Large File Upload Card -->
       <div class="card">
-        <h3>Upload audio</h3>
+        <h3>Large Audio Upload (Resumable)</h3>
         <input class="field" id="audioFile" type="file" accept="audio/*">
-        <button id="upload" disabled>Upload to my library</button>
-        <p class="hint">Supported audio formats depend on your browser. Large files may take longer to upload.</p>
+        <div class="actions">
+          <button id="upload" disabled>Upload to cloud</button>
+          <button class="secondary" id="cancelUpload" style="display:none">Cancel</button>
+        </div>
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <p class="hint" id="uploadHint">Supports large files (MP3, WAV, FLAC, M4A) via 6 MB resumable chunks.</p>
         <p class="status" id="uploadStatus"></p>
       </div>
 
+      <!-- Spotify / JioSaavn Link Import Card -->
       <div class="card full">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-          <h3 style="margin:0">My library</h3>
-          <button class="secondary" id="refresh" disabled>Refresh</button>
+        <h3>Import from Spotify or JioSaavn Link</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input class="field" id="trackUrl" style="flex:1;min-width:240px;margin:0" type="url" placeholder="Paste Spotify or JioSaavn track URL (e.g. https://open.spotify.com/track/...)">
+          <button id="fetchLink">Fetch Details</button>
+        </div>
+        <div class="preview-box" id="linkPreview">
+          <img id="previewArt" alt="Cover art" src="">
+          <div style="flex:1;min-width:0">
+            <div class="filename" id="previewTitle">Song Title</div>
+            <div class="filesub" id="previewMeta">Artist · Platform</div>
+          </div>
+          <button class="teal" id="saveLinkBtn" disabled>Save to Library</button>
+        </div>
+        <p class="hint" style="margin-top:8px">Fetches track title, artist, and cover artwork metadata so you can bookmark and organize tracks in your library.</p>
+        <p class="status" id="linkStatus"></p>
+      </div>
+
+      <!-- Cloud & Offline Library Card -->
+      <div class="card full">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">My Library (Cloud & Offline)</h3>
+          <div class="actions">
+            <button class="secondary" id="refresh" disabled>Refresh</button>
+          </div>
         </div>
         <div id="library">
-          <div class="empty">Sign in to view your cloud audio library.</div>
+          <div class="empty">Sign in to view your cloud library, or play tracks already saved offline below.</div>
         </div>
         <audio id="player" controls hidden></audio>
       </div>
     </section>
 
-    <div class="footer">AudioSync starter · Keep your Supabase anon key private to your project configuration and never use a service-role key here.</div>
+    <div class="footer">AudioSync · Resumable TUS Storage, Link Metadata & IndexedDB Offline Cache</div>
   </main>
 
   <script>
     const SUPABASE_URL = "https://ifveeffjncohebbpifvx.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_k2M0AAA2BKt2omSzp8P_fg_rXJ9Qzz9";
     const BUCKET = "audio-library";
+    const PROJECT_REF = "ifveeffjncohebbpifvx";
 
-    const configured = !SUPABASE_URL.startsWith("PASTE_") && !SUPABASE_ANON_KEY.startsWith("PASTE_");
-    const client = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const $ = id => document.getElementById(id);
     let currentUser = null;
+    let activeTusUpload = null;
+    let pendingTrackMeta = null;
 
-    function authMessage(message) {
-      $("authStatus").textContent = message;
+    // --- IndexedDB Offline Storage ---
+    const DB_NAME = "AudioSyncOfflineDB";
+    const DB_VERSION = 1;
+
+    function openOfflineDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("tracks")) {
+            db.createObjectStore("tracks", { keyPath: "id" });
+          }
+          if (!db.objectStoreNames.contains("bookmarks")) {
+            db.createObjectStore("bookmarks", { keyPath: "id" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveOfflineTrack(record) {
+      const db = await openOfflineDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("tracks", "readwrite");
+        tx.objectStore("tracks").put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getOfflineTrack(id) {
+      const db = await openOfflineDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("tracks", "readonly");
+        const req = tx.objectStore("tracks").get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function getAllOfflineTracks() {
+      const db = await openOfflineDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("tracks", "readonly");
+        const req = tx.objectStore("tracks").getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deleteOfflineTrack(id) {
+      const db = await openOfflineDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("tracks", "readwrite");
+        tx.objectStore("tracks").delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function saveBookmarkLocal(item) {
+      const db = await openOfflineDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("bookmarks", "readwrite");
+        tx.objectStore("bookmarks").put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getAllBookmarksLocal() {
+      const db = await openOfflineDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("bookmarks", "readonly");
+        const req = tx.objectStore("bookmarks").getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deleteBookmarkLocal(id) {
+      const db = await openOfflineDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("bookmarks", "readwrite");
+        tx.objectStore("bookmarks").delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // --- UI Helpers ---
+    function setStatus(elId, msg, type = "") {
+      const el = $(elId);
+      el.textContent = msg;
+      el.className = type ? `status ${type}` : "status";
     }
 
     function safeName(name) {
       return name.replace(/[^\w.\- ()]/g, "_").slice(0, 120) || "audio";
     }
 
-    function objectPath(file) {
-      return `${currentUser.id}/${Date.now()}-${safeName(file.name)}`;
+    function formatSize(bytes) {
+      if (!bytes) return "";
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+      if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+      return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
     }
 
-    function formatSize(bytes) {
-      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-      return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function updateNetworkBadge() {
+      $("netBadge").textContent = navigator.onLine ? "ONLINE · CLOUD + OFFLINE" : "OFFLINE MODE · LOCAL LIBRARY";
+    }
+    window.addEventListener("online", () => { updateNetworkBadge(); loadLibrary(); });
+    window.addEventListener("offline", () => { updateNetworkBadge(); loadLibrary(); });
+    updateNetworkBadge();
+
+    function updateButtons() {
+      const hasFile = $("audioFile").files && $("audioFile").files.length > 0;
+      $("upload").disabled = !currentUser || !hasFile;
+      $("saveLinkBtn").disabled = !pendingTrackMeta;
+      if (!currentUser && hasFile) {
+        setStatus("uploadStatus", "Please sign in first to upload this file to the cloud.", "error");
+      } else if (currentUser && hasFile) {
+        const f = $("audioFile").files[0];
+        setStatus("uploadStatus", `Ready: ${f.name} (${formatSize(f.size)})`, "success");
+      } else {
+        setStatus("uploadStatus", "");
+      }
     }
 
     function setSignedIn(user) {
       currentUser = user;
       $("signOut").disabled = !user;
-      $("upload").disabled = !user;
       $("refresh").disabled = !user;
       if (user) {
-        authMessage(`Signed in as ${user.email || "your account"}`);
-        loadLibrary();
+        setStatus("authStatus", `Signed in as ${user.email || "your account"}`, "success");
+        $("uploadHint").textContent = "Resumable 6 MB chunked upload ready for large audio files.";
       } else {
-        authMessage("You are signed out.");
-        $("library").innerHTML = '<div class="empty">Sign in to view your cloud audio library.</div>';
-        $("player").hidden = true;
+        setStatus("authStatus", "Sign in to sync with cloud, or play offline tracks below.");
+        $("uploadHint").textContent = "Sign in first to unlock cloud uploads.";
       }
+      updateButtons();
+      loadLibrary();
     }
 
-    async function requireClient() {
-      if (!configured) {
-        authMessage("Setup needed: add your Supabase URL and anon/publishable key in index.html.");
-        return false;
+    // --- Authentication ---
+    function validateCredentials() {
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      if (!email || !email.includes("@")) {
+        setStatus("authStatus", "Please enter a valid email address.", "error");
+        return null;
       }
-      return true;
+      if (!password || password.length < 6) {
+        setStatus("authStatus", "Password must be at least 6 characters.", "error");
+        return null;
+      }
+      return { email, password };
     }
 
     async function signIn() {
-      if (!await requireClient()) return;
-      const { data, error } = await client.auth.signInWithPassword({
-        email: $("email").value.trim(),
-        password: $("password").value
-      });
-      if (error) return authMessage(error.message);
+      const creds = validateCredentials();
+      if (!creds) return;
+      $("signIn").disabled = true;
+      setStatus("authStatus", "Signing in…");
+      const { data, error } = await client.auth.signInWithPassword(creds);
+      $("signIn").disabled = false;
+      if (error) return setStatus("authStatus", error.message, "error");
       setSignedIn(data.user);
     }
 
     async function signUp() {
-      if (!await requireClient()) return;
-      const { data, error } = await client.auth.signUp({
-        email: $("email").value.trim(),
-        password: $("password").value
-      });
-      if (error) return authMessage(error.message);
-      authMessage(data.session ? "Account created and signed in." : "Account created. Check your email if confirmation is enabled, then sign in.");
-      if (data.user && data.session) setSignedIn(data.user);
+      const creds = validateCredentials();
+      if (!creds) return;
+      $("signUp").disabled = true;
+      setStatus("authStatus", "Creating account…");
+      const { data, error } = await client.auth.signUp(creds);
+      $("signUp").disabled = false;
+      if (error) return setStatus("authStatus", error.message, "error");
+      if (data.user && data.session) {
+        setSignedIn(data.user);
+        setStatus("authStatus", "Account created and signed in!", "success");
+      } else {
+        setStatus("authStatus", "Account created! Check email if confirmation is enabled, then sign in.", "success");
+      }
     }
 
     async function signOut() {
-      if (!client) return;
-      const { error } = await client.auth.signOut();
-      if (error) return authMessage(error.message);
+      await client.auth.signOut();
       setSignedIn(null);
     }
 
+    // --- Large Resumable Upload (TUS Protocol for files > 50MB up to GBs) ---
     async function uploadFile() {
       const file = $("audioFile").files[0];
-      if (!file || !currentUser) return;
+      if (!currentUser || !file) return;
+
+      const { data: sessionData } = await client.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token) return setStatus("uploadStatus", "Session expired. Please sign in again.", "error");
+
+      const objectName = `${currentUser.id}/${Date.now()}-${safeName(file.name)}`;
       $("upload").disabled = true;
-      $("uploadStatus").textContent = "Uploading…";
-      const path = objectPath(file);
-      const { error } = await client.storage.from(BUCKET).upload(path, file, {
-        upsert: false,
-        contentType: file.type || "application/octet-stream"
+      $("cancelUpload").style.display = "inline-block";
+      $("progressWrap").style.display = "block";
+      $("progressBar").style.width = "0%";
+      setStatus("uploadStatus", "Starting resumable upload…");
+
+      activeTusUpload = new tus.Upload(file, {
+        endpoint: `https://${PROJECT_REF}.storage.supabase.co/storage/v1/upload/resumable`,
+        retryDelays: [0, 3000, 5000, 10000, 20000],
+        headers: {
+          authorization: `Bearer ${token}`,
+          "x-upsert": "false"
+        },
+        uploadDataDuringCreation: true,
+        removeFingerprintOnSuccess: true,
+        metadata: {
+          bucketName: BUCKET,
+          objectName: objectName,
+          contentType: file.type || "audio/mpeg",
+          cacheControl: "3600"
+        },
+        chunkSize: 6 * 1024 * 1024, // 6MB chunks required by Supabase TUS
+        onError(error) {
+          $("upload").disabled = false;
+          $("cancelUpload").style.display = "none";
+          setStatus("uploadStatus", `Upload failed: ${error.message || error}`, "error");
+        },
+        onProgress(bytesUploaded, bytesTotal) {
+          const pct = ((bytesUploaded / bytesTotal) * 100).toFixed(1);
+          $("progressBar").style.width = `${pct}%`;
+          setStatus("uploadStatus", `Uploading: ${pct}% (${formatSize(bytesUploaded)} / ${formatSize(bytesTotal)})`);
+        },
+        async onSuccess() {
+          $("cancelUpload").style.display = "none";
+          $("audioFile").value = "";
+          setStatus("uploadStatus", "Large upload complete!", "success");
+          updateButtons();
+          await loadLibrary();
+        }
       });
-      $("upload").disabled = false;
-      if (error) {
-        $("uploadStatus").textContent = error.message;
-        return;
+
+      activeTusUpload.findPreviousUploads().then(previousUploads => {
+        if (previousUploads.length) {
+          activeTusUpload.resumeFromPreviousUpload(previousUploads[0]);
+        }
+        activeTusUpload.start();
+      });
+    }
+
+    function cancelUpload() {
+      if (activeTusUpload) {
+        activeTusUpload.abort();
+        activeTusUpload = null;
       }
-      $("uploadStatus").textContent = "Upload complete.";
-      $("audioFile").value = "";
+      $("cancelUpload").style.display = "none";
+      $("progressWrap").style.display = "none";
+      updateButtons();
+      setStatus("uploadStatus", "Upload cancelled.");
+    }
+
+    // --- Spotify & JioSaavn Link Metadata Fetcher ---
+    async function fetchTrackDetails() {
+      const rawUrl = $("trackUrl").value.trim();
+      if (!rawUrl) return setStatus("linkStatus", "Please paste a Spotify or JioSaavn link first.", "error");
+
+      let parsed;
+      try {
+        parsed = new URL(rawUrl);
+      } catch {
+        return setStatus("linkStatus", "Please enter a valid URL starting with https://", "error");
+      }
+
+      const host = parsed.hostname.toLowerCase();
+      setStatus("linkStatus", "Fetching track metadata…");
+      $("linkPreview").style.display = "none";
+      pendingTrackMeta = null;
+      updateButtons();
+
+      try {
+        if (host.includes("spotify.com")) {
+          const oembedUrl = `https://open.spotify.com/oembed?url=${encodeURIComponent(rawUrl)}`;
+          const res = await fetch(oembedUrl);
+          if (!res.ok) throw new Error("Could not fetch Spotify track info. Check that the link is public.");
+          const data = await res.json();
+          pendingTrackMeta = {
+            id: `link-${Date.now()}`,
+            platform: "Spotify",
+            title: data.title || "Spotify Track",
+            artist: data.author_name || "Spotify Artist",
+            thumbnail: data.thumbnail_url || "",
+            url: rawUrl,
+            createdAt: Date.now()
+          };
+        } else if (host.includes("jiosaavn.com") || host.includes("saavn.com")) {
+          // Extract clean song slug from JioSaavn URL + public API fallback
+          const parts = parsed.pathname.split("/").filter(Boolean);
+          const slug = parts[1] && parts[0] === "song" ? parts[1] : parts[parts.length - 1] || "JioSaavn Track";
+          const readableTitle = decodeURIComponent(slug).replace(/[-_]+/g, " ").replace(/\b\w/g, l => l.toUpperCase());
+
+          let title = readableTitle;
+          let artist = "JioSaavn";
+          let thumbnail = "";
+
+          try {
+            const apiRes = await fetch(`https://saavn.dev/api/songs?link=${encodeURIComponent(rawUrl)}`);
+            if (apiRes.ok) {
+              const apiJson = await apiRes.json();
+              const song = apiJson?.data?.[0];
+              if (song) {
+                title = song.name || title;
+                artist = song.artists?.primary?.map(a => a.name).join(", ") || artist;
+                thumbnail = song.image?.[song.image.length - 1]?.url || "";
+              }
+            }
+          } catch (_) {
+            // Fallback to parsed URL title if external API is unreachable
+          }
+
+          pendingTrackMeta = {
+            id: `link-${Date.now()}`,
+            platform: "JioSaavn",
+            title,
+            artist,
+            thumbnail,
+            url: rawUrl,
+            createdAt: Date.now()
+          };
+        } else {
+          return setStatus("linkStatus", "Please paste a valid open.spotify.com or jiosaavn.com link.", "error");
+        }
+
+        $("previewTitle").textContent = pendingTrackMeta.title;
+        $("previewMeta").textContent = `${pendingTrackMeta.artist} · ${pendingTrackMeta.platform}`;
+        $("previewArt").src = pendingTrackMeta.thumbnail || "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23202c49'/><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' fill='%237c8cff' font-size='28'>♫</text></svg>";
+        $("linkPreview").style.display = "flex";
+        setStatus("linkStatus", "Details loaded! Click Save to Library to keep it offline & in your collection.", "success");
+        updateButtons();
+      } catch (err) {
+        setStatus("linkStatus", err.message || "Failed to fetch link details.", "error");
+      }
+    }
+
+    async function saveLinkToLibrary() {
+      if (!pendingTrackMeta) return;
+      await saveBookmarkLocal(pendingTrackMeta);
+
+      // Also sync bookmark JSON to Supabase Storage if signed in
+      if (currentUser && navigator.onLine) {
+        const jsonBlob = new Blob([JSON.stringify(pendingTrackMeta)], { type: "application/json" });
+        const jsonPath = `${currentUser.id}/links/${pendingTrackMeta.id}.json`;
+        await client.storage.from(BUCKET).upload(jsonPath, jsonBlob, { upsert: true });
+      }
+
+      $("trackUrl").value = "";
+      $("linkPreview").style.display = "none";
+      pendingTrackMeta = null;
+      updateButtons();
+      setStatus("linkStatus", "Saved to your library for offline access!", "success");
       await loadLibrary();
     }
 
+    // --- Unified Library (Cloud Files + Offline Cached Files + Saved Track Links) ---
     async function loadLibrary() {
-      if (!currentUser) return;
-      $("library").innerHTML = '<div class="empty">Loading your files…</div>';
-      const { data, error } = await client.storage.from(BUCKET).list(currentUser.id, {
-        limit: 100,
-        sortBy: { column: "created_at", order: "desc" }
-      });
-      if (error) {
-        $("library").innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
-        return;
+      $("library").innerHTML = '<div class="empty">Loading library…</div>';
+
+      const offlineTracks = await getAllOfflineTracks();
+      const offlineMap = new Map(offlineTracks.map(t => [t.id, t]));
+      let bookmarks = await getAllBookmarksLocal();
+      let cloudFiles = [];
+
+      if (currentUser && navigator.onLine) {
+        const { data, error } = await client.storage.from(BUCKET).list(currentUser.id, {
+          limit: 200,
+          sortBy: { column: "created_at", order: "desc" }
+        });
+        if (!error && data) {
+          cloudFiles = data.filter(x => x.name && !x.name.startsWith(".") && x.name !== "links" && x.id);
+        }
+
+        // Sync any cloud-saved Spotify/JioSaavn links into local offline DB
+        const { data: linkFiles } = await client.storage.from(BUCKET).list(`${currentUser.id}/links`, { limit: 100 });
+        if (linkFiles && linkFiles.length) {
+          for (const lf of linkFiles) {
+            if (!lf.name.endsWith(".json")) continue;
+            const id = lf.name.replace(".json", "");
+            if (!bookmarks.some(b => b.id === id)) {
+              const { data: blob } = await client.storage.from(BUCKET).download(`${currentUser.id}/links/${lf.name}`);
+              if (blob) {
+                try {
+                  const parsed = JSON.parse(await blob.text());
+                  await saveBookmarkLocal(parsed);
+                } catch (_) {}
+              }
+            }
+          }
+          bookmarks = await getAllBookmarksLocal();
+        }
       }
-      const files = (data || []).filter(x => x.name && !x.name.startsWith("."));
-      if (!files.length) {
-        $("library").innerHTML = '<div class="empty">Your library is empty. Upload your first audio file.</div>';
-        return;
-      }
+
       $("library").innerHTML = "";
-      for (const file of files) {
+      let renderedCount = 0;
+
+      // 1. Render Cloud + Offline Audio Files
+      const seenIds = new Set();
+
+      for (const file of cloudFiles) {
         const path = `${currentUser.id}/${file.name}`;
-        const row = document.createElement("div");
-        row.className = "file";
+        seenIds.add(path);
+        const isOffline = offlineMap.has(path);
+        renderAudioRow({
+          id: path,
+          displayName: file.name.replace(/^\d+-/, ""),
+          size: file.metadata?.size || 0,
+          inCloud: true,
+          isOffline
+        });
+        renderedCount++;
+      }
 
-        const info = document.createElement("div");
-        info.className = "fileicon";
-        info.textContent = "♫";
+      // Render offline-only cached tracks when signed out or offline
+      for (const off of offlineTracks) {
+        if (seenIds.has(off.id)) continue;
+        renderAudioRow({
+          id: off.id,
+          displayName: off.name,
+          size: off.blob?.size || 0,
+          inCloud: false,
+          isOffline: true
+        });
+        renderedCount++;
+      }
 
-        const details = document.createElement("div");
-        details.className = "fileinfo";
+      // 2. Render Saved Spotify / JioSaavn Track Cards
+      for (const bm of bookmarks.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))) {
+        renderBookmarkRow(bm);
+        renderedCount++;
+      }
 
-        const name = document.createElement("div");
-        name.className = "filename";
-        name.textContent = file.name.replace(/^\d+-/, "");
-
-        const sub = document.createElement("div");
-        sub.className = "filesub";
-        sub.textContent = file.metadata?.size ? formatSize(file.metadata.size) : "Audio file";
-
-        details.append(name, sub);
-
-        const buttons = document.createElement("div");
-        buttons.className = "filebuttons";
-
-        const play = document.createElement("button");
-        play.textContent = "Play";
-        play.onclick = async () => {
-          const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, 3600);
-          if (error) return $("uploadStatus").textContent = error.message;
-          $("player").src = data.signedUrl;
-          $("player").hidden = false;
-          $("player").play();
-        };
-
-        const download = document.createElement("button");
-        download.className = "secondary";
-        download.textContent = "Download";
-        download.onclick = async () => {
-          const { data, error } = await client.storage.from(BUCKET).download(path);
-          if (error) return $("uploadStatus").textContent = error.message;
-          const url = URL.createObjectURL(data);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = file.name;
-          a.click();
-          URL.revokeObjectURL(url);
-        };
-
-        const remove = document.createElement("button");
-        remove.className = "danger";
-        remove.textContent = "Delete";
-        remove.onclick = async () => {
-          if (!confirm("Delete this audio file from your cloud library?")) return;
-          const { error } = await client.storage.from(BUCKET).remove([path]);
-          if (error) $("uploadStatus").textContent = error.message;
-          else loadLibrary();
-        };
-
-        buttons.append(play, download, remove);
-        row.append(info, details, buttons);
-        $("library").append(row);
+      if (renderedCount === 0) {
+        $("library").innerHTML = '<div class="empty">Your library is empty. Upload an audio file or paste a Spotify / JioSaavn link above.</div>';
       }
     }
 
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, c => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      }[c]));
+    function renderAudioRow({ id, displayName, size, inCloud, isOffline }) {
+      const row = document.createElement("div");
+      row.className = "file";
+
+      const info = document.createElement("div");
+      info.className = "fileicon";
+      info.textContent = "♫";
+
+      const details = document.createElement("div");
+      details.className = "fileinfo";
+
+      const name = document.createElement("div");
+      name.className = "filename";
+      name.textContent = displayName;
+
+      const sub = document.createElement("div");
+      sub.className = "filesub";
+      sub.innerHTML = `${isOffline ? '<span class="badge offline">OFFLINE READY</span>' : '<span class="badge">CLOUD</span>'}${size ? formatSize(size) : "Audio file"}`;
+
+      details.append(name, sub);
+
+      const buttons = document.createElement("div");
+      buttons.className = "filebuttons";
+
+      // Play (prefers instant offline blob if cached, otherwise streams from Supabase)
+      const play = document.createElement("button");
+      play.textContent = "Play";
+      play.onclick = async () => {
+        const cached = await getOfflineTrack(id);
+        if (cached && cached.blob) {
+          $("player").src = URL.createObjectURL(cached.blob);
+          $("player").hidden = false;
+          $("player").play();
+          return;
+        }
+        if (!inCloud || !navigator.onLine) {
+          return setStatus("uploadStatus", "You are offline and this track isn't saved offline yet.", "error");
+        }
+        const { data, error } = await client.storage.from(BUCKET).createSignedUrl(id, 3600);
+        if (error) return setStatus("uploadStatus", error.message, "error");
+        $("player").src = data.signedUrl;
+        $("player").hidden = false;
+        $("player").play();
+      };
+
+      // Save / Remove Offline Cache
+      const offlineBtn = document.createElement("button");
+      offlineBtn.className = isOffline ? "secondary" : "teal";
+      offlineBtn.textContent = isOffline ? "Remove Offline" : "Save Offline";
+      offlineBtn.onclick = async () => {
+        if (isOffline) {
+          await deleteOfflineTrack(id);
+          await loadLibrary();
+        } else {
+          offlineBtn.disabled = true;
+          offlineBtn.textContent = "Caching…";
+          const { data, error } = await client.storage.from(BUCKET).download(id);
+          if (error) {
+            offlineBtn.disabled = false;
+            offlineBtn.textContent = "Save Offline";
+            return setStatus("uploadStatus", error.message, "error");
+          }
+          await saveOfflineTrack({ id, name: displayName, blob: data, savedAt: Date.now() });
+          await loadLibrary();
+        }
+      };
+
+      // Download to Device
+      const download = document.createElement("button");
+      download.className = "secondary";
+      download.textContent = "Download";
+      download.onclick = async () => {
+        const cached = await getOfflineTrack(id);
+        let blob = cached?.blob;
+        if (!blob) {
+          const { data, error } = await client.storage.from(BUCKET).download(id);
+          if (error) return setStatus("uploadStatus", error.message, "error");
+          blob = data;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = displayName;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      // Delete from Cloud & Offline
+      const remove = document.createElement("button");
+      remove.className = "danger";
+      remove.textContent = "Delete";
+      remove.onclick = async () => {
+        if (!confirm("Delete this track from your library?")) return;
+        await deleteOfflineTrack(id);
+        if (inCloud && currentUser && navigator.onLine) {
+          await client.storage.from(BUCKET).remove([id]);
+        }
+        await loadLibrary();
+      };
+
+      buttons.append(play, offlineBtn, download, remove);
+      row.append(info, details, buttons);
+      $("library").append(row);
+    }
+
+    function renderBookmarkRow(bm) {
+      const row = document.createElement("div");
+      row.className = "file";
+
+      const info = document.createElement("div");
+      info.className = "fileicon";
+      if (bm.thumbnail) {
+        const img = document.createElement("img");
+        img.src = bm.thumbnail;
+        img.alt = bm.title;
+        info.appendChild(img);
+      } else {
+        info.textContent = "🔗";
+      }
+
+      const details = document.createElement("div");
+      details.className = "fileinfo";
+
+      const name = document.createElement("div");
+      name.className = "filename";
+      name.textContent = bm.title;
+
+      const sub = document.createElement("div");
+      sub.className = "filesub";
+      sub.innerHTML = `<span class="badge link">${escapeHtml(bm.platform)}</span><span class="badge offline">SAVED OFFLINE</span>${escapeHtml(bm.artist)}`;
+
+      details.append(name, sub);
+
+      const buttons = document.createElement("div");
+      buttons.className = "filebuttons";
+
+      const openBtn = document.createElement("button");
+      openBtn.textContent = `Open in ${bm.platform}`;
+      openBtn.onclick = () => window.open(bm.url, "_blank", "noopener");
+
+      const remove = document.createElement("button");
+      remove.className = "danger";
+      remove.textContent = "Delete";
+      remove.onclick = async () => {
+        if (!confirm("Remove this saved track link?")) return;
+        await deleteBookmarkLocal(bm.id);
+        if (currentUser && navigator.onLine) {
+          await client.storage.from(BUCKET).remove([`${currentUser.id}/links/${bm.id}.json`]);
+        }
+        await loadLibrary();
+      };
+
+      buttons.append(openBtn, remove);
+      row.append(info, details, buttons);
+      $("library").append(row);
     }
 
     $("signIn").onclick = signIn;
     $("signUp").onclick = signUp;
     $("signOut").onclick = signOut;
     $("upload").onclick = uploadFile;
+    $("cancelUpload").onclick = cancelUpload;
     $("refresh").onclick = loadLibrary;
+    $("audioFile").onchange = updateButtons;
+    $("fetchLink").onclick = fetchTrackDetails;
+    $("saveLinkBtn").onclick = saveLinkToLibrary;
 
-    if (!configured) {
-      authMessage("Setup needed: open README.md and follow the Supabase setup steps.");
-    } else {
-      client.auth.getSession().then(({ data }) => setSignedIn(data.session?.user || null));
-    }
+    $("password").addEventListener("keydown", e => { if (e.key === "Enter") signIn(); });
+    $("trackUrl").addEventListener("keydown", e => { if (e.key === "Enter") fetchTrackDetails(); });
+
+    client.auth.getSession().then(({ data }) => setSignedIn(data.session?.user || null));
   </script>
 </body>
 </html>
